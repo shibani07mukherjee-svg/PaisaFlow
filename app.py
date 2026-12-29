@@ -15,15 +15,47 @@ from expense_tracker.logic import CATEGORIES, budget_status, filter_transactions
 from expense_tracker.supabase_database import UserStore
 
 
+THEMES = {
+    "dark": {
+        "background": "radial-gradient(ellipse at 80% 0%, #20112f 0, #100d17 42%, #080710 100%)",
+        "sidebar": "#100d17",
+        "surface": "#17121f",
+        "text": "#f5efff",
+        "muted": "#b8a9cc",
+        "border": "#39234f",
+        "purple": "#bb86fc",
+        "pink": "#f472b6",
+        "blue": "#38bdf8",
+        "grid": "#30233f",
+        "chart_colors": ["#bb86fc", "#f472b6", "#38bdf8", "#9b5de5", "#e0aaff"],
+    },
+    "light": {
+        "background": "radial-gradient(ellipse at 80% 0%, #e8dcff 0, #f8f5ff 42%, #ffffff 100%)",
+        "sidebar": "#f5f0ff",
+        "surface": "#ffffff",
+        "text": "#271a38",
+        "muted": "#6d5d7d",
+        "border": "#dfd2ef",
+        "purple": "#7836d8",
+        "pink": "#d946a1",
+        "blue": "#1477c9",
+        "grid": "#e7def0",
+        "chart_colors": ["#7836d8", "#d946a1", "#1477c9", "#9b5de5", "#c02685"],
+    },
+}
+
+
 def rupees(paise):
     return f"₹{paise / 100:,.2f}"
 
 
-def chart_theme(fig):
+def chart_theme(fig, theme_mode):
+    palette = THEMES[theme_mode]
     fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                      font_color="#eee8ff", colorway=["#bb86fc", "#9b5de5", "#7b2ff7", "#e0aaff", "#c77dff"])
-    fig.update_xaxes(gridcolor="#30233f")
-    fig.update_yaxes(gridcolor="#30233f")
+                      font_color=palette["text"], colorway=palette["chart_colors"],
+                      margin={"l": 12, "r": 12, "t": 52, "b": 12}, autosize=True)
+    fig.update_xaxes(gridcolor=palette["grid"], zerolinecolor=palette["border"])
+    fig.update_yaxes(gridcolor=palette["grid"], zerolinecolor=palette["border"])
     return fig
 
 
@@ -39,25 +71,71 @@ def choose_demo(mode):
     st.session_state["page_navigation"] = "Dashboard"
 
 
-st.set_page_config(page_title="PaisaFlow — Smart Money. Better Flow.", page_icon="₹", layout="wide")
-st.markdown("""
+st.set_page_config(page_title="PaisaFlow — Smart Money. Better Flow.", page_icon="₹", layout="wide", initial_sidebar_state="auto")
+theme_mode = "light" if st.session_state.get("light_theme", False) else "dark"
+palette = THEMES[theme_mode]
+css_variables = "\n".join(
+    f"--pf-{name.replace('_', '-')}: {value};"
+    for name, value in palette.items()
+    if name != "chart_colors"
+)
+st.markdown(f"""
 <style>
-:root { color-scheme: dark; }
-.stApp { background: radial-gradient(ellipse at 80% 0%, #20112f 0, #100d17 42%, #0b0a10 100%); color: #f2edfa; }
-[data-testid="stSidebar"] { background: #100d17; border-right: 1px solid #352047; }
-[data-testid="stMetric"] { background: #17121f; border: 1px solid #39234f; border-radius: 14px; padding: 16px; }
-[data-testid="stMetricValue"] { color: #d1a8ff; }
-button[kind="primary"] { background: #8b35d1; border-color: #b76cff; }
-button[kind="primary"]:hover { background: #a34de8; border-color: #d1a8ff; }
-div[data-baseweb="input"] > div, div[data-baseweb="select"] > div { background: #17121f; }
-section[data-testid="stSidebar"] div[role="radiogroup"] label { padding: 5px 0; }
-@media (max-width: 700px) { [data-testid="stMetric"] { padding: 10px; } h1 { font-size: 1.7rem !important; } }
-.auth-card { max-width: 520px; margin: 4vh auto; padding: 1.5rem; border: 1px solid #653a87; border-radius: 18px; background: #17121f; box-shadow: 0 0 32px #7b2ff722; }
+:root {{ color-scheme: {theme_mode}; {css_variables} }}
+.stApp {{ background: var(--pf-background); color: var(--pf-text); }}
+[data-testid="stHeader"] {{ background: transparent; }}
+[data-testid="stSidebar"] {{ background: var(--pf-sidebar); border-right: 1px solid var(--pf-border); }}
+.block-container {{ width: 100%; max-width: 1440px; padding: 1.6rem 2.25rem 3rem; overflow-x: clip; }}
+h1, h2, h3, p, label {{ color: var(--pf-text); overflow-wrap: anywhere; }}
+[data-testid="stCaptionContainer"] {{ color: var(--pf-muted); }}
+[data-testid="stMetric"] {{ min-width: 0; background: var(--pf-surface); border: 1px solid var(--pf-border); border-radius: 14px; padding: 16px; overflow-wrap: anywhere; }}
+[data-testid="stMetricLabel"] {{ color: var(--pf-muted); }}
+[data-testid="stMetricValue"] {{ color: var(--pf-purple); font-variant-numeric: tabular-nums; }}
+div.stButton > button, div.stFormSubmitButton > button, div.stDownloadButton > button {{ min-height: 44px; border: 1px solid var(--pf-border); border-radius: 11px; color: var(--pf-text); background: var(--pf-surface); font-weight: 600; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }}
+div.stButton > button:hover, div.stFormSubmitButton > button:hover, div.stDownloadButton > button:hover {{ border-color: var(--pf-blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--pf-blue) 22%, transparent); }}
+button[kind="primary"] {{ color: #fff; background: linear-gradient(115deg, var(--pf-purple), var(--pf-pink)); border-color: var(--pf-purple); box-shadow: 0 4px 18px color-mix(in srgb, var(--pf-purple) 24%, transparent); }}
+button[kind="primary"]:hover {{ color: #fff; border-color: var(--pf-blue); filter: brightness(1.06); }}
+div[data-baseweb="input"] > div, div[data-baseweb="select"] > div, div[data-baseweb="textarea"] > div {{ min-height: 44px; background: var(--pf-surface); border-color: var(--pf-border); color: var(--pf-text); }}
+div[data-baseweb="popover"], ul[data-baseweb="menu"] {{ background: var(--pf-surface); border-color: var(--pf-border); }}
+li[role="option"] {{ color: var(--pf-text); }}
+li[role="option"]:hover {{ background: color-mix(in srgb, var(--pf-purple) 14%, var(--pf-surface)); }}
+input, textarea {{ color: var(--pf-text) !important; }}
+input:focus, textarea:focus {{ border-color: var(--pf-blue) !important; box-shadow: 0 0 0 1px var(--pf-blue) !important; }}
+section[data-testid="stSidebar"] div[role="radiogroup"] label {{ min-height: 44px; padding: 8px 12px; border-radius: 10px; }}
+section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {{ background: color-mix(in srgb, var(--pf-purple) 15%, var(--pf-sidebar)); border-left: 3px solid var(--pf-pink); }}
+input[type="checkbox"], input[type="radio"] {{ accent-color: var(--pf-purple); }}
+[data-testid="stAlert"] {{ background: var(--pf-surface); border: 1px solid var(--pf-border); border-left: 4px solid var(--pf-blue); border-radius: 12px; color: var(--pf-text); }}
+[data-testid="stProgress"] [role="progressbar"] > div {{ background: linear-gradient(90deg, var(--pf-purple), var(--pf-blue)); }}
+[data-testid="stExpander"] {{ border-color: var(--pf-border); border-radius: 12px; }}
+[data-testid="stDataFrame"] {{ width: 100%; max-width: 100%; overflow-x: auto; border: 1px solid var(--pf-border); border-radius: 12px; }}
+[data-testid="stPlotlyChart"] {{ width: 100%; max-width: 100%; min-width: 0; overflow: hidden; }}
+[data-testid="stPlotlyChart"] .js-plotly-plot, [data-testid="stPlotlyChart"] .plot-container {{ max-width: 100%; }}
+.auth-card {{ width: min(100%, 520px); margin: 4vh auto; padding: 1.5rem; border: 1px solid var(--pf-purple); border-radius: 18px; background: var(--pf-surface); box-shadow: 0 0 32px color-mix(in srgb, var(--pf-purple) 14%, transparent); }}
+@media (max-width: 768px) {{
+  .block-container {{ padding: 1rem .9rem 2rem; }}
+  div[data-testid="stHorizontalBlock"] {{ flex-wrap: wrap !important; gap: .75rem !important; }}
+  div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {{ flex: 1 1 calc(50% - .75rem) !important; width: calc(50% - .75rem) !important; min-width: 0 !important; }}
+  [data-testid="stMetric"] {{ padding: 12px; }}
+  [data-testid="stMetricValue"] {{ font-size: clamp(1.15rem, 5vw, 1.65rem); }}
+  h1 {{ font-size: 1.85rem !important; line-height: 1.15 !important; }}
+  h2 {{ font-size: 1.45rem !important; }}
+  div[data-testid="stPlotlyChart"] {{ margin-inline: 0; }}
+  div[data-testid="stDataFrame"] {{ overflow-x: auto; }}
+  div.stButton > button, div.stFormSubmitButton > button, div.stDownloadButton > button {{ width: 100%; min-height: 46px; }}
+  .auth-card {{ padding: 1.1rem; }}
+}}
+@media (max-width: 480px) {{
+  .block-container {{ padding: .85rem .75rem 1.5rem; }}
+  div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {{ flex-basis: 100% !important; width: 100% !important; }}
+  h1 {{ font-size: 1.7rem !important; }}
+  input, textarea, select {{ font-size: 16px !important; }}
+}}
 </style>
 """, unsafe_allow_html=True)
 
 st.title("PaisaFlow")
 st.caption("Smart Money. Better Flow.")
+st.sidebar.toggle("Light theme", key="light_theme")
 
 local_mode = False
 appwrite_mode = False
@@ -269,7 +347,7 @@ elif page == "Dashboard":
         exact = frame.groupby("category")["amount_paise"].sum().sort_values(ascending=False)
         st.caption(f"Highest spending category: **{exact.index[0]}** ({rupees(int(exact.iloc[0]))}).")
         left, right = st.columns(2)
-        left.plotly_chart(chart_theme(px.pie(totals, names="category", values="amount", title="Category breakdown", hole=.45)), use_container_width=True)
+        left.plotly_chart(chart_theme(px.pie(totals, names="category", values="amount", title="Category breakdown", hole=.45), theme_mode), width="stretch")
         frame["date"] = pd.to_datetime(frame["date"])
         trends = [frame.groupby("date", as_index=False)["amount"].sum().assign(Type="Expenses")]
         if income:
@@ -279,7 +357,7 @@ elif page == "Dashboard":
             daily_income["amount"] = daily_income.pop("amount_paise") / 100
             trends.append(daily_income.assign(Type="Income"))
         right.plotly_chart(chart_theme(px.line(pd.concat(trends), x="date", y="amount", color="Type", markers=True,
-                                                title="Daily cash flow this month")), use_container_width=True)
+                                                title="Daily cash flow this month"), theme_mode), width="stretch")
     else:
         st.info("No spending recorded for this month yet. Add a transaction to see your charts.")
     if budget is not None:
@@ -299,7 +377,7 @@ elif page == "Dashboard":
         if points:
             chart_data = pd.DataFrame(points).groupby(["Month", "Type"], as_index=False)["Amount"].sum()
             st.plotly_chart(chart_theme(px.bar(chart_data, x="Month", y="Amount", color="Type", barmode="group",
-                                                title="Monthly trend · last six months")), use_container_width=True)
+                                                title="Monthly trend · last six months"), theme_mode), width="stretch")
     except ValueError:
         st.error("Use a valid month in YYYY-MM format.")
 
@@ -352,7 +430,7 @@ elif page == "Transactions":
     else:
         frame = pd.DataFrame(columns=["ID", "Date", "Type", "Category", "Description", "Amount (INR)"])
     st.download_button("Export filtered CSV", frame.to_csv(index=False).encode("utf-8-sig"), "transactions.csv", "text/csv")
-    st.dataframe(frame, use_container_width=True, hide_index=True)
+    st.dataframe(frame, width="stretch", hide_index=True)
     if visible:
         choices = {f"{row['date']} · {row['kind']} · {row['category']} · {rupees(row['amount_paise'])}": row for row in visible}
         current = choices[st.selectbox("Choose a transaction to edit or delete", list(choices))]
