@@ -1,0 +1,50 @@
+{
+  "documentStatus": "REVIEW ONLY - describes intended permissions and server boundary; nothing has been applied",
+  "tables": {
+    "rowSecurity": true,
+    "permissions": [],
+    "meaning": "No direct table or row access is granted to signed-in users, guests, or the public."
+  },
+  "trustedWritePath": {
+    "component": "One authenticated Appwrite Function named paisaflow-finance-api",
+    "executePermission": "users",
+    "callerAuthentication": "The Streamlit server calls the Function using a short-lived JWT created from the signed-in Appwrite session. The Function must reject a missing or invalid JWT and obtain the account ID by validating that JWT with Appwrite Account.get(). It must not trust user_id or a claimed identity from the request body.",
+    "databaseCredential": "Use only the Function's injected, narrowly scoped server credential for row operations. Do not put an Appwrite API key in Streamlit UI code, browser content, repository files, or user session state.",
+    "requiredCredentialScopes": ["rows.read", "rows.write"],
+    "operationRules": [
+      "Allow only a fixed list of operations and fields; reject unknown operations and fields such as $permissions or user_id.",
+      "For every create, set user_id from the identity verified from the JWT, and attach owner-only row read, update, and delete permissions.",
+      "For list and search, filter by the verified user_id before returning results and paginate until all matching rows have been read.",
+      "For get, update, and delete, query by both row ID and verified user_id. Return the same not-found response for absent and non-owned rows.",
+      "For updates, do not allow user_id or row permissions to be changed.",
+      "For recurring rule references, confirm the rule belongs to the verified user before creating or processing an occurrence."
+    ]
+  },
+  "rowPermissionsOnEveryUserOwnedRecord": [
+    "read(\"user:<verified-current-user-id>\")",
+    "update(\"user:<verified-current-user-id>\")",
+    "delete(\"user:<verified-current-user-id>\")"
+  ],
+  "appliesTo": [
+    "expenses",
+    "monthly_budgets",
+    "category_budgets",
+    "recurring_rules",
+    "savings_goals"
+  ],
+  "recurrenceUniqueness": {
+    "rule": "A generated expense has a recurrence_id and is unique by (user_id, recurrence_id, date). A normal expense has recurrence_id empty.",
+    "concurrency": "Treat the unique index as the final duplicate guard. If two Function executions race, the losing insert is handled as an already-created occurrence, then the rule's next_due is advanced safely.",
+    "verification": "Confirm Appwrite's unique-index behavior for optional/null recurrence_id values before applying the schema."
+  },
+  "twoUserIsolationTestPlan": [
+    "Create test accounts A and B; create expenses, income, monthly/category budgets, recurring rules, and savings goals as both accounts.",
+    "Verify A lists and exports only A rows, and B lists and exports only B rows.",
+    "From B, try A's row IDs for get, update, and delete; each must return not found/denied and leave A's row unchanged.",
+    "Submit a forged user_id and $permissions as B; the Function must reject or ignore them and must never create a row readable by A unless A created it.",
+    "Try direct table read/write as A and B; Appwrite must deny it because there are no user table permissions.",
+    "Run two overlapping requests for the same recurring rule/date; exactly one generated expense must exist."
+  ],
+  "guestAccess": "No guest, any-user, or public execute/read/write permission. Function execution is limited to authenticated users.",
+  "apiKeyRule": "Server credentials bypass row permissions. They must be injected only into the Function, scoped to row reads/writes, unavailable to users, and guarded by the Function's verified-user checks. The API key is never used for direct user requests."
+}

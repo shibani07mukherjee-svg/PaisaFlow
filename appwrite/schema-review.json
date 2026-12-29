@@ -1,0 +1,86 @@
+{
+  "documentStatus": "REVIEW ONLY - NOT an Appwrite CLI manifest or migration script",
+  "provider": "Appwrite Cloud TablesDB",
+  "databaseIdProposal": "paisaflow-main",
+  "ownerColumn": "user_id",
+  "currencyStorage": "amounts are integer paise; use Appwrite bigint columns",
+  "tables": [
+    {
+      "id": "expenses",
+      "purpose": "Income and expense transactions",
+      "columns": [
+        { "key": "user_id", "type": "varchar", "size": 36, "required": true },
+        { "key": "date", "type": "varchar", "size": 10, "required": true, "format": "YYYY-MM-DD" },
+        { "key": "amount_paise", "type": "bigint", "min": 1, "required": true },
+        { "key": "category", "type": "varchar", "size": 80, "required": true },
+        { "key": "description", "type": "varchar", "size": 500, "required": false },
+        { "key": "kind", "type": "enum", "elements": ["expense", "income"], "required": true },
+        { "key": "recurrence_id", "type": "varchar", "size": 36, "required": false }
+      ],
+      "indexes": [
+        { "key": "expenses_owner_date", "type": "key", "columns": ["user_id", "date"] },
+        { "key": "expenses_owner_category_date", "type": "key", "columns": ["user_id", "category", "date"] },
+        { "key": "expenses_owner_recurrence_date_unique", "type": "unique", "columns": ["user_id", "recurrence_id", "date"] }
+      ],
+      "recurrenceUniqueness": "A generated expense must have recurrence_id set. The unique index permits at most one generated expense per user, recurrence rule, and date. Non-recurring expenses leave recurrence_id empty. The implementation must confirm Appwrite's null handling for unique indexes before application."
+    },
+    {
+      "id": "monthly_budgets",
+      "purpose": "One monthly budget per user and calendar month",
+      "columns": [
+        { "key": "user_id", "type": "varchar", "size": 36, "required": true },
+        { "key": "month", "type": "varchar", "size": 7, "required": true, "format": "YYYY-MM" },
+        { "key": "amount_paise", "type": "bigint", "min": 0, "required": true }
+      ],
+      "indexes": [
+        { "key": "monthly_budget_owner_month_unique", "type": "unique", "columns": ["user_id", "month"] }
+      ]
+    },
+    {
+      "id": "category_budgets",
+      "purpose": "One budget per user, month, and category",
+      "columns": [
+        { "key": "user_id", "type": "varchar", "size": 36, "required": true },
+        { "key": "month", "type": "varchar", "size": 7, "required": true, "format": "YYYY-MM" },
+        { "key": "category", "type": "varchar", "size": 80, "required": true },
+        { "key": "amount_paise", "type": "bigint", "min": 0, "required": true }
+      ],
+      "indexes": [
+        { "key": "category_budget_owner_month_category_unique", "type": "unique", "columns": ["user_id", "month", "category"] }
+      ]
+    },
+    {
+      "id": "recurring_rules",
+      "purpose": "Weekly and monthly recurring expense schedules",
+      "columns": [
+        { "key": "user_id", "type": "varchar", "size": 36, "required": true },
+        { "key": "start_date", "type": "varchar", "size": 10, "required": true, "format": "YYYY-MM-DD" },
+        { "key": "next_due", "type": "varchar", "size": 10, "required": true, "format": "YYYY-MM-DD" },
+        { "key": "end_date", "type": "varchar", "size": 10, "required": false, "format": "YYYY-MM-DD" },
+        { "key": "amount_paise", "type": "bigint", "min": 1, "required": true },
+        { "key": "category", "type": "varchar", "size": 80, "required": true },
+        { "key": "description", "type": "varchar", "size": 500, "required": false },
+        { "key": "cadence", "type": "enum", "elements": ["weekly", "monthly"], "required": true },
+        { "key": "active", "type": "boolean", "required": true, "default": true }
+      ],
+      "indexes": [
+        { "key": "recurring_owner_active_due", "type": "key", "columns": ["user_id", "active", "next_due"] }
+      ]
+    },
+    {
+      "id": "savings_goals",
+      "purpose": "User savings targets and progress",
+      "columns": [
+        { "key": "user_id", "type": "varchar", "size": 36, "required": true },
+        { "key": "name", "type": "varchar", "size": 120, "required": true },
+        { "key": "target_paise", "type": "bigint", "min": 1, "required": true },
+        { "key": "saved_paise", "type": "bigint", "min": 0, "required": true, "default": 0 },
+        { "key": "target_date", "type": "varchar", "size": 10, "required": false, "format": "YYYY-MM-DD" }
+      ],
+      "indexes": [
+        { "key": "savings_goals_owner", "type": "key", "columns": ["user_id"] }
+      ]
+    }
+  ],
+  "profileStorage": "Use Appwrite Auth account name and email; do not duplicate passwords or email in finance tables."
+}
